@@ -54,4 +54,19 @@ const nav=document.querySelector('#nav');header.classList.add('physCompact');hea
 })();
 </script><style>
 header.physCompact{display:flex;align-items:center;gap:22px;max-width:none;padding:12px 4vw;flex-wrap:wrap}header.physCompact h1{font-size:21px;margin:0;white-space:nowrap}header.physCompact #nav{margin:0;flex:1;overflow:visible;flex-wrap:wrap;padding:0;gap:0}header.physCompact #nav button{padding:8px;margin:0;font-size:14px}header.physCompact>small,header.physCompact>select,header.physCompact>button:not(.profileMenuButton){display:none}.profileMenuButton{display:flex;align-items:center;gap:8px;margin-left:auto;background:transparent;border:0;padding:4px}.profileMenuButton .physAvatar{width:36px;height:36px;margin:0}.profileMenuButton svg{width:30px;height:30px}.profileDrop{position:absolute;right:4vw;top:100%;background:#102635;border:1px solid #315364;border-radius:8px;padding:8px;box-shadow:0 12px 30px #0008;min-width:190px}.profileDrop button{display:block;width:100%;text-align:left;margin:0;background:transparent;border:0}.profileDrop[hidden]{display:none}.physHero{margin-top:8px}.physRail{scrollbar-width:thin;scrollbar-color:#315364 transparent}.physTools{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.physSettings{max-width:750px}.physSettings .card button{display:block;text-align:left;width:100%;margin:8px 0}.physSectionHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.physSectionHead select{max-width:100%}@media(max-width:700px){header.physCompact{gap:8px}header.physCompact #nav{order:3;flex-basis:100%}header.physCompact h1{font-size:17px}}
-</style></html>
+</style><style>
+@keyframes physEnter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes physPop{from{opacity:0;transform:translateY(-5px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+#view.physEntering{animation:physEnter .28s cubic-bezier(.2,.7,.2,1) both}
+.profileDrop:not([hidden]){animation:physPop .18s ease-out both;transform-origin:top right}
+.physOverlay:not([hidden]) .physProfiles{animation:physEnter .32s ease-out both}
+.physProfileGrid button,.physTile,.physTools button,nav button,.profileMenuButton{transition:transform .2s ease,background-color .2s ease,box-shadow .2s ease,border-color .2s ease}
+.physProfileGrid button:hover{transform:scale(1.05)}
+.physTile:hover{transform:translateY(-5px) scale(1.025);box-shadow:0 10px 24px #0006}
+.physTools button:hover{transform:translateY(-2px)}
+button:active{transform:scale(.98)}
+.physRail{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style><script>
+(()=>{const previous=show;show=function(p){const result=previous(p);v.classList.remove('physEntering');void v.offsetWidth;v.classList.add('physEntering');return result};})();
+</script></html>
