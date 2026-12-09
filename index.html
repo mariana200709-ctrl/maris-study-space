@@ -186,17 +186,17 @@ const assessments=[
 ];
 function renderAssessments(){
  const list=$('assessmentList');if(!list)return;list.replaceChildren();
- const today=new Date(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'T00:00:00');
- const upcoming=assessments.filter(x=>new Date(x.date+'T'+x.time+':00')>=today);
+ const now=new Date();
+ const upcoming=assessments.filter(x=>new Date(x.date+'T'+x.time+':00')>=now);
  const sorted=assessments.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  sorted.forEach(x=>{
-  const d=new Date(x.date+'T12:00:00');const item=document.createElement('div');item.className='assessment-item'+(new Date(x.date+'T'+x.time+':00')<new Date()?' assessment-past':'');
+  const d=new Date(x.date+'T12:00:00');const item=document.createElement('div');item.className='assessment-item'+(new Date(x.date+'T'+x.time+':00')<now?' assessment-past':'');
   const date=document.createElement('div');date.className='assessment-date';const day=document.createElement('strong');day.textContent=x.date.slice(8,10);const month=document.createElement('span');month.textContent=new Intl.DateTimeFormat('pt-PT',{month:'short'}).format(d).replace('.','');date.append(day,month);
   const info=document.createElement('div');const course=document.createElement('div');course.className='assessment-name';course.textContent=x.course;const detail=document.createElement('div');detail.className='assessment-detail';detail.textContent=x.type;info.append(course,detail);
   const time=document.createElement('div');time.className='assessment-time';time.textContent=x.time;item.append(date,info,time);list.append(item);
  });
  if(!sorted.length){list.textContent='Ainda não existem avaliações registadas.'}
- const next=upcoming[0];if(next){const target=new Date(next.date+'T'+next.time+':00');const days=Math.max(0,Math.ceil((target-new Date())/86400000));$('daysLeft').textContent=String(days).padStart(2,'0');$('countLabel').textContent=days===0?'A próxima avaliação é hoje!':'Dias até à próxima avaliação';}else{$('daysLeft').textContent='—';$('countLabel').textContent='Todas as avaliações passaram.'}
+ const next=upcoming[0];if(next){const target=new Date(next.date+'T'+next.time+':00');const days=Math.max(0,Math.ceil((target-now)/86400000));$('daysLeft').textContent=String(days).padStart(2,'0');$('countLabel').textContent=days===0?'A próxima avaliação é hoje!':'Dias até à próxima avaliação';}else{$('daysLeft').textContent='—';$('countLabel').textContent='Todas as avaliações passaram.'}
 }
 function setPage(page){$('heading').textContent=page==='Início'&&selected?'Olá, '+selected.name+'!':page;$('homeContent').hidden=page!=='Início';$('coursesContent').hidden=page!=='Cadeiras';$('libraryContent').hidden=page!=='Biblioteca';$('studyWorkspace').hidden=true;if(page==='Cadeiras')renderYears(1);if(page==='Biblioteca')setupLibrary();if(page==='Início'){setupHomeFeedback();renderAssessments()}document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}function report(e){show('gate');$('error').textContent=e.message;configureGate()}(async()=>{try{if(await session()&&await rpc('has_club_access'))await choose();else configureGate()}catch(e){report(e)}})();
 </script></body></html>
