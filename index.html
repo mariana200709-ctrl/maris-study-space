@@ -110,7 +110,11 @@ if(publishedTypes[activeStudyTool]){
  }else if(Array.isArray(c.cards)){c.cards.forEach(x=>{const p=document.createElement('p');p.textContent=(x.front||x.question||x.q||'')+' — '+(x.back||x.answer||x.a||'');card.append(p)})}
  else if(Array.isArray(c.items)){c.items.forEach(x=>{const p=document.createElement('p');p.textContent=typeof x==='string'?x:JSON.stringify(x);card.append(p)})}
  else {const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=typeof c.text==='string'?c.text:JSON.stringify(c,null,2);card.append(p)}
- const date=document.createElement('p');date.className='small';date.textContent='Publicado em '+new Date(item.created_at).toLocaleDateString('pt-PT');card.append(date);list.append(card)
+ const date=document.createElement('p');date.className='small';date.textContent='Publicado em '+new Date(item.created_at).toLocaleDateString('pt-PT');card.append(date);
+ const controls=document.createElement('div');controls.className='studyrow';
+ const edit=document.createElement('button');edit.type='button';edit.textContent='Editar conteúdo';edit.onclick=async()=>{const newTitle=prompt('Título do conteúdo:',item.title);if(newTitle===null)return;const raw=prompt('Conteúdo em formato JSON:',JSON.stringify(c,null,2));if(raw===null)return;let parsed;try{parsed=JSON.parse(raw)}catch{alert('O conteúdo não é um JSON válido.');return}const {error}=await db.from('study_content').update({title:newTitle.trim(),content:parsed}).eq('id',item.id);if(error){alert('Não foi possível guardar: '+error.message);return}renderStudy()};
+ const del=document.createElement('button');del.type='button';del.textContent='Eliminar';del.onclick=async()=>{if(!confirm('Eliminar este conteúdo da biblioteca?'))return;const {error}=await db.from('study_content').delete().eq('id',item.id);if(error){alert('Não foi possível eliminar: '+error.message);return}renderStudy()};
+ controls.append(edit,del);card.append(controls);list.append(card)
  })
  }catch(e){list.textContent='Não foi possível carregar conteúdos publicados: '+e.message}})();
 }
