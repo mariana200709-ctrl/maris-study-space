@@ -31,21 +31,18 @@ Deno.serve(async (req) => {
     return Response.json({ error: "Sem autorização para publicar conteúdos." }, { status: 403, headers: cors });
   }
 
-  const { data: session } = await adminClient
-    .schema("private")
-    .from("profile_sessions")
-    .select("profile_id")
-    .eq("user_id", userData.user.id)
-    .gt("unlocked_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-    .maybeSingle();
-
-  if (!session?.profile_id) {
-    return Response.json({ error: "Desbloqueia primeiro o teu perfil." }, { status: 403, headers: cors });
-  }
-
   let body: Record<string, unknown>;
   try { body = await req.json(); }
   catch { return Response.json({ error: "JSON inválido." }, { status: 400, headers: cors }); }
+
+  const profileId = typeof body.profile_id === "string" ? body.profile_id : "";
+  if (!profileId) {
+    return Response.json({ error: "Perfil ativo em falta." }, { status: 400, headers: cors });
+  }
+  const { data: profileAllowed, error: profileError } = await userClient.rpc("has_profile_access", { p_profile_id: profileId });
+  if (profileError || !profileAllowed) {
+    return Response.json({ error: "Este perfil não está desbloqueado ou não tens acesso." }, { status: 403, headers: cors });
+  }
 
   const types = ["flashcards", "quiz", "mnemonics", "glossary", "exercises", "exam"];
   const year = Number(body.academic_year);
@@ -61,7 +58,7 @@ Deno.serve(async (req) => {
   const { data: row, error: insertError } = await adminClient
     .from("study_content")
     .insert({
-      profile_id: session.profile_id,
+      profile_id: profileId,
       academic_year: year,
       semester,
       course,
