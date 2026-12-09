@@ -100,7 +100,14 @@ if(publishedTypes[activeStudyTool]){
   const qs=Array.isArray(c.questions)?c.questions:(Array.isArray(c.items)?c.items:[]);
   if(qs.length){let n=0,score=0;const area=document.createElement('div');const renderQ=()=>{
    area.replaceChildren();
-   if(n>=qs.length){const done=document.createElement('p');done.textContent='Resultado: '+score+' / '+qs.length+' respostas certas ('+Math.round(score/qs.length*100)+'%).';area.append(done);return}
+   if(n>=qs.length){
+   const percent=Math.round(score/qs.length*100),done=document.createElement('p');
+   done.textContent='Resultado: '+score+' / '+qs.length+' respostas certas ('+percent+'%).';area.append(done);
+   const record=document.createElement('p');record.className='small';record.textContent='A guardar resultado…';area.append(record);
+   const attempt={type:activeStudyTool,title:item.title,score,total:qs.length,percent,date:new Date().toISOString()};
+   (async()=>{try{const current=studyData();current.quizHistory=Array.isArray(current.quizHistory)?current.quizHistory:[];current.quizHistory.push(attempt);localStorage.setItem(studyKey(),JSON.stringify(current));const {error}=await db.from('study_workspace_data').upsert({profile_id:selected.id,course:activeStudyCourse,data:current,updated_at:new Date().toISOString()},{onConflict:'profile_id,course'});if(error)throw error;record.textContent='Resultado guardado no teu progresso.'}catch(e){record.textContent='Resultado guardado apenas neste dispositivo: '+e.message}})();
+   return
+  }
    const q=qs[n],question=document.createElement('p');question.textContent=(n+1)+'. '+(q.question||q.q||'Pergunta');area.append(question);
    const opts=q.options||q.opts||q.answers||[];
    opts.forEach((o,j)=>{const b=document.createElement('button');b.type='button';b.className='studyrow';b.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:1px solid var(--line);border-radius:8px;margin:6px 0';b.textContent=String.fromCharCode(65+j)+') '+(typeof o==='string'?o:o.text||o.label||'');b.onclick=()=>{const correct=Number.isInteger(q.correctIndex)?q.correctIndex:Number.isInteger(q.correct)?q.correct:Number.isInteger(q.answerIndex)?q.answerIndex:null;const feedback=document.createElement('p');if(correct!==null&&j===correct){score++;feedback.textContent='Correto! '+(q.explanation||q.explain||'')}else{feedback.textContent=correct===null?'Resposta selecionada.':('Resposta correta: '+String.fromCharCode(65+correct)+'. '+(q.explanation||q.explain||''))}area.append(feedback);const next=document.createElement('button');next.className='primary';next.textContent=n===qs.length-1?'Ver resultado':'Seguinte';next.onclick=()=>{n++;renderQ()};area.append(next);area.querySelectorAll('button').forEach(x=>x.disabled=true)}});};renderQ();card.append(area)}
