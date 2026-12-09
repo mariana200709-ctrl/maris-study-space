@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: session } = await adminClient
+    .schema("private")
     .from("profile_sessions")
     .select("profile_id")
     .eq("user_id", userData.user.id)
