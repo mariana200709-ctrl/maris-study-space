@@ -1,13 +1,19 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Origin": "https://mariana200709-ctrl.github.io",
+  "Vary": "Origin",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (origin && origin !== "https://mariana200709-ctrl.github.io") {
+    return Response.json({ error: "Origin não autorizado." }, { status: 403, headers: cors });
+  }
   if (req.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers: cors });
 
   const authHeader = req.headers.get("Authorization");
@@ -31,18 +37,14 @@ Deno.serve(async (req) => {
     return Response.json({ error: "Sem autorização para publicar conteúdos." }, { status: 403, headers: cors });
   }
 
+  const { data: currentProfile, error: profileError } = await userClient.rpc("current_club_profile_id");
+  if (profileError || !currentProfile) {
+    return Response.json({ error: "Desbloqueia primeiro o teu perfil." }, { status: 403, headers: cors });
+  }
+
   let body: Record<string, unknown>;
   try { body = await req.json(); }
   catch { return Response.json({ error: "JSON inválido." }, { status: 400, headers: cors }); }
-
-  const profileId = typeof body.profile_id === "string" ? body.profile_id : "";
-  if (!profileId) {
-    return Response.json({ error: "Perfil ativo em falta." }, { status: 400, headers: cors });
-  }
-  const { data: profileAllowed, error: profileError } = await userClient.rpc("has_profile_access", { p_profile_id: profileId });
-  if (profileError || !profileAllowed) {
-    return Response.json({ error: "Este perfil não está desbloqueado ou não tens acesso." }, { status: 403, headers: cors });
-  }
 
   const types = ["flashcards", "quiz", "mnemonics", "glossary", "exercises", "exam"];
   const year = Number(body.academic_year);
@@ -50,7 +52,8 @@ Deno.serve(async (req) => {
   const course = typeof body.course === "string" ? body.course.trim() : "";
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!types.includes(String(body.content_type)) || ![1,2,3,4].includes(year) ||
-      ![1,2].includes(semester) || !course || !title || !body.content ||
+      ![1,2].includes(semester) || !course || course.length > 150 ||
+      !title || title.length > 200 || !body.content ||
       typeof body.content !== "object" || Array.isArray(body.content)) {
     return Response.json({ error: "Campos ou formato de conteúdo inválidos." }, { status: 400, headers: cors });
   }
@@ -58,7 +61,7 @@ Deno.serve(async (req) => {
   const { data: row, error: insertError } = await adminClient
     .from("study_content")
     .insert({
-      profile_id: profileId,
+      profile_id: currentProfile,
       academic_year: year,
       semester,
       course,
