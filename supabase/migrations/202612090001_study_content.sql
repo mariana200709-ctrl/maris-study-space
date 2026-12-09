@@ -18,6 +18,6 @@ alter table public.study_content enable row level security;
 drop policy if exists "Club members read study content" on public.study_content;
 create policy "Club members read study content"
 on public.study_content for select to authenticated
-using (public.has_club_access());
+using (public.has_profile_access(profile_id));
 revoke all on public.study_content from anon, public;
 grant select on public.study_content to authenticated;
