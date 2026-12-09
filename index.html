@@ -52,8 +52,38 @@ let activeStudyTool='notes';
 let studyFlashIndex=0,studyFlashSide=false;
 function studyKey(){return 'psc-study-v1-'+(selected?.id||'guest')+'-'+activeStudyCourse}
 function studyData(){try{return JSON.parse(localStorage.getItem(studyKey())||'{"notes":"","flashcards":[],"mnemonics":[],"glossary":[],"doubts":[],"lessons":[],"quizQuestions":[],"exerciseCases":[],"examQuestions":[],"quizHistory":[]}')}catch{return {notes:'',flashcards:[],mnemonics:[],glossary:[],doubts:[],lessons:[],quizQuestions:[],exerciseCases:[],examQuestions:[],quizHistory:[]}}}
-function saveStudy(d){localStorage.setItem(studyKey(),JSON.stringify(d));$('studyStatus').textContent='Guardado automaticamente neste dispositivo.'}
-function openStudy(course,tool='notes'){activeStudyCourse=course;activeStudyTool=tool;$('courseDetail').hidden=true;$('studyWorkspace').hidden=false;$('studyCourseLabel').textContent=course;$('studyWorkspace').querySelector('.studytools').hidden=true;renderStudy()}
+let studySaveTimer=null,studyLoadToken=0;
+function saveStudy(d){
+ localStorage.setItem(studyKey(),JSON.stringify(d));
+ $('studyStatus').textContent='A guardar…';
+ clearTimeout(studySaveTimer);
+ studySaveTimer=setTimeout(async()=>{
+  try{
+   if(!selected?.id)throw new Error('Perfil não selecionado.');
+   const {data:sessionData}=await db.auth.getSession();
+   if(!sessionData.session)throw new Error('Sessão não disponível. Volta a entrar no perfil.');
+   const {error}=await db.from('study_workspace_data').upsert({profile_id:selected.id,course:activeStudyCourse,data:d,updated_at:new Date().toISOString()},{onConflict:'profile_id,course'});
+   if(error)throw error;
+   $('studyStatus').textContent='Guardado e sincronizado na nuvem.';
+  }catch(e){$('studyStatus').textContent='Guardado neste dispositivo. Sincronização pendente: '+e.message}
+ },650);
+}
+async function openStudy(course,tool='notes'){
+ activeStudyCourse=course;activeStudyTool=tool;
+ $('courseDetail').hidden=true;$('studyWorkspace').hidden=false;$('studyCourseLabel').textContent=course;
+ $('studyWorkspace').querySelector('.studytools').hidden=true;
+ const token=++studyLoadToken;
+ try{
+  const {data:sessionData}=await db.auth.getSession();
+  if(sessionData.session&&selected?.id){
+   const {data,error}=await db.from('study_workspace_data').select('data').eq('profile_id',selected.id).eq('course',course).maybeSingle();
+   if(error)throw error;
+   if(token!==studyLoadToken)return;
+   if(data?.data)localStorage.setItem(studyKey(),JSON.stringify(data.data));
+  }
+ }catch(e){$('studyStatus').textContent='Não foi possível sincronizar agora: '+e.message}
+ if(token===studyLoadToken)renderStudy();
+}
 function renderStudy(){const d=studyData(),root=$('studyEditor');root.replaceChildren();const titles={documents:'Resumos',notes:'Apontamentos pessoais',flashcards:'Flashcards',mnemonics:'Mnemónicas',quiz:'Quizzes',exercises:'Exercícios práticos',simulator:'Simulador de frequência',glossary:'Glossário',doubts:'Dúvidas para o professor',progress:'Progresso das aulas'};$('studyTitle').textContent=titles[activeStudyTool]||titles.notes;
 const publishedTypes={flashcards:'flashcards',mnemonics:'mnemonics',quiz:'quiz',exercises:'exercises',simulator:'exam',glossary:'glossary'};
 if(publishedTypes[activeStudyTool]){
