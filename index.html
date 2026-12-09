@@ -88,6 +88,21 @@ function renderStudy(){const d=studyData(),root=$('studyEditor');root.replaceChi
 const publishedTypes={flashcards:'flashcards',mnemonics:'mnemonics',quiz:'quiz',exercises:'exercises',simulator:'exam',glossary:'glossary'};
 if(publishedTypes[activeStudyTool]){
  const cloud=document.createElement('section');cloud.className='studyentry';cloud.innerHTML='<strong>Conteúdos publicados na nuvem</strong><p class="small">Materiais preparados e publicados para esta cadeira aparecem aqui.</p><div class="studylist" id="cloudStudyItems"><p class="small">A carregar...</p></div>';root.append(cloud);
+ const publishBox=document.createElement('section');publishBox.className='studyentry';
+ const publishTitle=document.createElement('strong');publishTitle.textContent='Publicar novo conteúdo nesta cadeira';
+ const publishHelp=document.createElement('p');publishHelp.className='small';publishHelp.textContent='Cola o conteúdo preparado em formato JSON. O site valida e guarda-o no perfil ativo.';
+ const publishForm=document.createElement('form');publishForm.className='studylist';
+ publishForm.innerHTML='<label>Título<input id="publishTitle" required maxlength="200" placeholder="Ex.: Quiz — Biomecânica do Ombro"></label><label>Ano curricular<select id="publishYear"><option value="1">1.º ano</option><option value="2">2.º ano</option><option value="3">3.º ano</option><option value="4">4.º ano</option></select></label><label>Semestre<select id="publishSemester"><option value="1">1.º semestre</option><option value="2">2.º semestre</option></select></label><label>Conteúdo (JSON)<textarea id="publishJson" class="studyarea" required rows="8" placeholder=\'{ "questions": [{ "question": "Pergunta?", "options": ["A","B","C","D"], "correctIndex": 0, "explanation": "Explicação." }] }\'></textarea></label><button class="primary" type="submit" style="width:auto">Publicar na cadeira</button><p class="small" id="publishMessage" role="status"></p>';
+ publishForm.onsubmit=async ev=>{ev.preventDefault();const btn=publishForm.querySelector('button[type=submit]'),msg=publishForm.querySelector('#publishMessage');btn.disabled=true;msg.textContent='A validar e publicar…';try{
+  const {data:authData,error:authError}=await db.auth.getUser();if(authError||!authData.user)throw new Error('Sessão não encontrada. Volta a entrar no perfil.');
+  const raw=publishForm.querySelector('#publishJson').value;let content;try{content=JSON.parse(raw)}catch{throw new Error('O conteúdo tem de estar em JSON válido.')}
+  if(!content||typeof content!=='object'||Array.isArray(content))throw new Error('O conteúdo tem de ser um objeto JSON.');
+  if(publishedTypes[activeStudyTool]==='quiz'||publishedTypes[activeStudyTool]==='exam'){const qs=content.questions||content.items;if(!Array.isArray(qs)||!qs.length)throw new Error('O quiz tem de incluir uma lista questions com pelo menos uma pergunta.')}
+  if(publishedTypes[activeStudyTool]==='flashcards'&&(!Array.isArray(content.cards)||!content.cards.length))throw new Error('Os flashcards têm de incluir uma lista cards.');
+  const {error}=await db.from('study_content').insert({profile_id:selected.id,academic_year:Number(publishForm.querySelector('#publishYear').value),semester:Number(publishForm.querySelector('#publishSemester').value),course:activeStudyCourse,content_type:publishedTypes[activeStudyTool],title:publishForm.querySelector('#publishTitle').value.trim(),content,source_material_ids:[],created_by:authData.user.id});
+  if(error)throw error;msg.textContent='Publicado com sucesso nesta cadeira!';publishForm.reset();const jsonBox=publishForm.querySelector('#publishJson');jsonBox.placeholder='Conteúdo publicado. Podes adicionar outro.';renderStudy();
+ }catch(err){msg.textContent='Não foi possível publicar: '+err.message}finally{btn.disabled=false}};
+ publishBox.append(publishTitle,publishHelp,publishForm);root.append(publishBox);
  (async()=>{const list=cloud.querySelector('#cloudStudyItems');try{
  const {data,error}=await db.from('study_content').select('id,title,content,created_at').eq('profile_id',selected.id).eq('course',activeStudyCourse).eq('content_type',publishedTypes[activeStudyTool]).order('created_at',{ascending:false});
  if(error)throw error;list.replaceChildren();
